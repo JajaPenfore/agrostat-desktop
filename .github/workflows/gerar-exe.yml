@@ -1,0 +1,94 @@
+# Gera o AgroStat.exe em um servidor Windows do GitHub, testa e publica.
+#
+# - A cada envio (push) para a branch main: gera, testa e guarda o .exe em "Artifacts".
+# - Ao criar uma etiqueta de versão (ex.: v2.0.1): também publica o .exe na página Releases.
+# - Também pode ser executado manualmente na aba Actions ("Run workflow").
+name: Gerar AgroStat.exe
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write  # necessário para publicar o .exe na página Releases
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'  # acentos corretos no console do Windows
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar o Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependências do aplicativo e o PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Auto-teste a partir do código-fonte
+        env:
+          AGROSTAT_DATA_DIR: ${{ runner.temp }}\agrostat-fonte
+        run: |
+          python agrostat.py --self-test
+          if (-not (Test-Path "$env:AGROSTAT_DATA_DIR\self_test_ok.txt")) { throw "O auto-teste do código-fonte falhou." }
+          Write-Host "Auto-teste do código-fonte: OK"
+
+      - name: Gerar AgroStat.exe
+        # PIL._tkinter_finder precisa ser incluído à mão: sem ele o .exe fecha ao
+        # desenhar a barra de ferramentas dos gráficos.
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name AgroStat
+          --hidden-import PIL._tkinter_finder
+          --exclude-module pandas --exclude-module statsmodels
+          --exclude-module pytest --exclude-module IPython
+          agrostat.py
+
+      - name: Testar o AgroStat.exe (auto-teste embutido)
+        env:
+          AGROSTAT_DATA_DIR: ${{ runner.temp }}\agrostat-exe
+        run: |
+          $p = Start-Process -FilePath "dist\AgroStat.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) {
+            Get-Content "$env:AGROSTAT_DATA_DIR\agrostat.log" -ErrorAction SilentlyContinue
+            throw "AgroStat.exe terminou com código $($p.ExitCode)."
+          }
+          if (-not (Test-Path "$env:AGROSTAT_DATA_DIR\self_test_ok.txt")) { throw "O auto-teste do executável não foi concluído." }
+          $mb = [math]::Round((Get-Item "dist\AgroStat.exe").Length / 1MB, 1)
+          Write-Host "Auto-teste do AgroStat.exe: OK ($mb MB)"
+
+      - name: Conferir a estatística contra o statsmodels
+        run: |
+          pip install statsmodels pandas
+          python testes/verificar_estatistica.py
+
+      - name: Guardar o AgroStat.exe (aba Actions > Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgroStat-Windows
+          path: dist/AgroStat.exe
+          if-no-files-found: error
+
+      - name: Publicar na página Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: AgroStat ${{ github.ref_name }}
+          files: dist/AgroStat.exe
+          body: |
+            **Como usar:** baixe o `AgroStat.exe` abaixo (em *Assets*) e dê dois cliques. Não é preciso instalar Python.
+
+            - Na primeira abertura, o programa pode levar de 10 a 30 segundos para aparecer.
+            - Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o arquivo não tem assinatura digital paga, não porque haja algo errado com ele.
+            - Seus projetos ficam em `%APPDATA%\AgroStat`.
+
+            Veja o README para a lista de correções desta versão.

@@ -1,0 +1,5 @@
+# Bibliotecas necessárias para rodar o AgroStat a partir do código-fonte (agrostat.py).
+# O Tkinter já vem com o Python oficial para Windows e macOS.
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.7

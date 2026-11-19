@@ -1,0 +1,15 @@
+# Arquivos gerados pelo PyInstaller
+build/
+dist/
+*.spec
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Dados locais do aplicativo
+*.agrostat.json
+agrostat.log
+self_test_ok.txt
