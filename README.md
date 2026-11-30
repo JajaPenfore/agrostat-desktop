@@ -25,6 +25,8 @@ Programa de **estatística experimental agrícola** para Windows. Funciona sem i
 2. Em **Assets**, baixe o arquivo **`AgroStat.exe`**.
 3. Dê dois cliques no arquivo. Não é preciso instalar nada.
 
+Outra forma de baixar: na aba **Actions**, abra a execução mais recente marcada com ✓ e baixe **AgroStat-Windows** em **Artifacts**. Vem um `.zip` com o `AgroStat.exe` dentro.
+
 **Avisos normais na primeira vez:**
 
 - O programa pode levar **de 10 a 30 segundos** para abrir. O `.exe` traz o Python e as bibliotecas de cálculo dentro dele e precisa descompactá-los a cada abertura.
@@ -82,7 +84,7 @@ Esta versão **não muda o funcionamento nem a ideia do aplicativo**. As mudanç
 A geração é automática pelo **GitHub Actions** (arquivo [`.github/workflows/gerar-exe.yml`](.github/workflows/gerar-exe.yml)):
 
 - **A cada atualização na branch `main`:** o `.exe` é gerado, testado e guardado na aba **Actions**, em **Artifacts**.
-- **Ao criar uma etiqueta de versão** (por exemplo `v2.0.2`): o `.exe` também é publicado na página **Releases**.
+- **Ao publicar uma versão na página Releases** (botão **Draft a new release**, com uma etiqueta como `v2.0.2`): o `.exe` é gerado, testado e anexado automaticamente a essa versão, em poucos minutos.
 
 Para gerar à mão num computador Windows com Python:
 

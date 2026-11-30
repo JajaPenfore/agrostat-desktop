@@ -1,15 +1,17 @@
 # Gera o AgroStat.exe em um servidor Windows do GitHub, testa e publica.
 #
 # - A cada envio (push) para a branch main: gera, testa e guarda o .exe em "Artifacts".
-# - Ao criar uma etiqueta de versão (ex.: v2.0.1): também publica o .exe na página Releases.
+# - Ao publicar uma versão na página Releases (botão "Draft a new release" no site do
+#   GitHub): gera, testa e anexa o AgroStat.exe a essa versão.
 # - Também pode ser executado manualmente na aba Actions ("Run workflow").
 name: Gerar AgroStat.exe
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -78,8 +80,8 @@ jobs:
           path: dist/AgroStat.exe
           if-no-files-found: error
 
-      - name: Publicar na página Releases
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Anexar o AgroStat.exe à versão publicada (página Releases)
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
           name: AgroStat ${{ github.ref_name }}
