@@ -84,7 +84,8 @@ Esta versão **não muda o funcionamento nem a ideia do aplicativo**. As mudanç
 A geração é automática pelo **GitHub Actions** (arquivo [`.github/workflows/gerar-exe.yml`](.github/workflows/gerar-exe.yml)):
 
 - **A cada atualização na branch `main`:** o `.exe` é gerado, testado e guardado na aba **Actions**, em **Artifacts**.
-- **Ao publicar uma versão na página Releases** (botão **Draft a new release**, com uma etiqueta como `v2.0.2`): o `.exe` é gerado, testado e anexado automaticamente a essa versão, em poucos minutos.
+- **Para publicar na página Releases:** vá em **Actions**, clique em **Gerar AgroStat.exe**, depois em **Run workflow**, deixe marcada a opção **"Publicar o AgroStat.exe na página Releases?"** e clique no botão verde **Run workflow**. Em cerca de 5 minutos a versão (por exemplo `v2.0.1`, lida de `__version__` no `agrostat.py`) aparece em **Releases** com o `.exe` anexado. Se a versão já existir, só o `.exe` é substituído.
+- **Versão criada à mão** pelo botão **Draft a new release**: o `.exe` também é gerado, testado e anexado a ela.
 
 Para gerar à mão num computador Windows com Python:
 

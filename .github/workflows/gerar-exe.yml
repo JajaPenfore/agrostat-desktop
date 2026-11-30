@@ -1,9 +1,11 @@
 # Gera o AgroStat.exe em um servidor Windows do GitHub, testa e publica.
 #
 # - A cada envio (push) para a branch main: gera, testa e guarda o .exe em "Artifacts".
-# - Ao publicar uma versão na página Releases (botão "Draft a new release" no site do
-#   GitHub): gera, testa e anexa o AgroStat.exe a essa versão.
-# - Também pode ser executado manualmente na aba Actions ("Run workflow").
+# - Botão "Run workflow" (aba Actions): gera, testa e PUBLICA o .exe na página
+#   Releases, com a versão lida de __version__ no agrostat.py (ex.: v2.0.1).
+#   Se essa versão já existir, o .exe dela é substituído.
+# - Versão criada pelo site (Releases > "Draft a new release"): gera, testa e
+#   anexa o .exe a ela.
 name: Gerar AgroStat.exe
 
 on:
@@ -13,9 +15,14 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar o AgroStat.exe na página Releases?'
+        type: boolean
+        default: true
 
 permissions:
-  contents: write  # necessário para publicar o .exe na página Releases
+  contents: write  # necessário para criar a versão e anexar o .exe
 
 jobs:
   windows-exe:
@@ -25,10 +32,10 @@ jobs:
       PYTHONUTF8: '1'  # acentos corretos no console do Windows
     steps:
       - name: Baixar o código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Instalar o Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
 
@@ -74,23 +81,37 @@ jobs:
           python testes/verificar_estatistica.py
 
       - name: Guardar o AgroStat.exe (aba Actions > Artifacts)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: AgroStat-Windows
           path: dist/AgroStat.exe
           if-no-files-found: error
 
-      - name: Anexar o AgroStat.exe à versão publicada (página Releases)
-        if: github.event_name == 'release'
-        uses: softprops/action-gh-release@v2
-        with:
-          name: AgroStat ${{ github.ref_name }}
-          files: dist/AgroStat.exe
-          body: |
-            **Como usar:** baixe o `AgroStat.exe` abaixo (em *Assets*) e dê dois cliques. Não é preciso instalar Python.
+      - name: Descobrir a versão do programa
+        id: versao
+        shell: bash
+        run: |
+          # Lê __version__ = '2.0.1' do agrostat.py (tolera fim de linha do Windows).
+          v=$(sed -n "s/^__version__ = '\([^']*\)'.*/\1/p" agrostat.py | head -n 1)
+          if [ -z "$v" ]; then echo "Não encontrei __version__ no agrostat.py"; exit 1; fi
+          echo "tag=v$v" >> "$GITHUB_OUTPUT"
+          echo "Versão do programa: v$v"
 
-            - Na primeira abertura, o programa pode levar de 10 a 30 segundos para aparecer.
-            - Se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o arquivo não tem assinatura digital paga, não porque haja algo errado com ele.
-            - Seus projetos ficam em `%APPDATA%\AgroStat`.
-
-            Veja o README para a lista de correções desta versão.
+      - name: Publicar o AgroStat.exe na página Releases
+        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.publicar)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Versão criada pelo site: usa a etiqueta escolhida lá. Botão "Run workflow": usa __version__.
+          TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || steps.versao.outputs.tag }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "A versão $TAG já existe: substituindo o AgroStat.exe."
+            gh release upload "$TAG" dist/AgroStat.exe --clobber
+            gh release edit "$TAG" --title "AgroStat $TAG" --notes-file .github/NOTAS_DA_VERSAO.md --draft=false --latest
+          else
+            echo "Criando a versão $TAG."
+            gh release create "$TAG" dist/AgroStat.exe --title "AgroStat $TAG" --notes-file .github/NOTAS_DA_VERSAO.md --target "$GITHUB_SHA" --latest
+          fi
+          echo "Publicado em: https://github.com/$GH_REPO/releases/tag/$TAG"
